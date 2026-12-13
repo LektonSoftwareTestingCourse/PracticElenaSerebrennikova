@@ -1,0 +1,135 @@
+
+## Scenario
+rollbackIsNotAppliedTwice; time=2026-12-10T20:32:36.706964600Z; stan=781924; terminalId=3B75146D; merchantId=3B75146D20254E6
+
+## Create card
+HTTP 201
+{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1000000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494014Z"}
+
+## Initial limits
+[]
+
+## Purchase request (amounts in kopecks)
+{
+  "mti" : "0100",
+  "stan" : "781924",
+  "pan" : "4000009190226368",
+  "processingCode" : "000000",
+  "amount" : 150000,
+  "currencyCode" : "643",
+  "transmissionDateTime" : "2026-12-10T20:32:45.085128100Z",
+  "terminalId" : "3B75146D",
+  "terminalType" : "POS",
+  "merchantId" : "3B75146D20254E6",
+  "mcc" : "5411",
+  "acquirerId" : "ACQ001",
+  "issuerId" : "ISS001"
+}
+
+## Purchase response
+HTTP 200
+{"mti":"0100","stan":"781924","rrn":"634400000003","authCode":"GNWRA1","responseCode":"00","status":"APPROVED","declineReason":null,"processingTimeMs":76}
+
+## Card state
+HTTP 200
+{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":850000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"}
+
+## PASS
+2: available balance = 850000
+
+## Rollback request
+{
+  "rrn" : "634400000003",
+  "pan" : "4000009190226368",
+  "amount" : 150000
+}
+
+## Rollback response
+HTTP 200
+{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1000000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"}
+
+## PASS
+1: first rollback HTTP
+
+## Card state
+HTTP 200
+{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1000000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"}
+
+## PASS
+2: available balance = 1000000
+
+## Rollback request
+{
+  "rrn" : "634400000003",
+  "pan" : "4000009190226368",
+  "amount" : 150000
+}
+
+## Rollback response
+HTTP 200
+{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1150000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"}
+
+## FAIL
+1: repeated rollback HTTP
+java.lang.AssertionError: {"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1150000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"} expected [409] but found [200]
+
+## Card state
+HTTP 200
+{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1150000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"}
+
+## FAIL
+2: available balance = 1000000
+java.lang.AssertionError: Expected 1000000 kopecks, got 1150000 expected [0] but found [1]
+
+## PASS
+2: single ROLLED_BACK reservation
+
+## FAIL
+2: exactly one refund
+java.lang.AssertionError: expected [1] but found [2]
+
+## PASS
+3: transaction delivered to logger
+
+## PASS
+3: notification CardServiceReserveEvent
+
+## FAIL
+3: notification CardServiceRollbackEvent
+org.awaitility.core.ConditionTimeoutException: Assertion condition defined as a Lambda expression in com.processing.e2e.tests.Practice7E2eTest expected [1] but found [2] within 15 seconds.
+
+## cards
+[{"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholder_name":"PRACTICE SEVEN TEST","expiry_date":"1229","status":"ACTIVE","currency_code":"643","daily_limit":5000000,"monthly_limit":50000000,"available_balance":1150000,"issuer_id":"ISS001","created_at":"2026-12-10T20:32:44.258494"}]
+
+## reservations
+[{"id":"fcf5789b-b62e-41e7-9d89-86f8afd93ab6","pan":"4000009190226368","reservation_amount":150000,"rrn":"634400000003","status":"ROLLED_BACK","created_at":"2026-12-10T20:32:45.169968+00:00","updated_at":"2026-12-10T20:32:46.327345+00:00"}]
+
+## reservation_rollbacks
+[{"id":"057b9f5d-f475-4ac0-987f-2ac75595ed34","reservation_id":"fcf5789b-b62e-41e7-9d89-86f8afd93ab6","pan":"4000009190226368","rollback_amount":150000,"rrn":"634400000003","created_at":"2026-12-10T20:32:45.169968+00:00"},
+ {"id":"38d77cd8-8f36-4f53-84bc-76ea74548010","reservation_id":"fcf5789b-b62e-41e7-9d89-86f8afd93ab6","pan":"4000009190226368","rollback_amount":150000,"rrn":"634400000003","created_at":"2026-12-10T20:32:45.169968+00:00"}]
+
+## limit_usage
+[{"id":"11904c34-287a-4529-9c33-74a72e79af00","daily_amount":150000.00,"monthly_amount":150000.00,"pan":"4000009190226368","updated_at":"2026-12-10T20:32:45.154418+00:00","usage_date":"2026-12-10"}]
+
+## transactions
+[{"id":"3e5bce40-af6f-40cb-a368-7a17fd5b8276","mti":"0100","stan":"781924","rrn":"634400000003","pan":"4000009190226368","processing_code":"000000","amount":150000,"currency_code":"643","terminal_id":"3B75146D","terminal_type":"POS","merchant_id":"3B75146D20254E6","mcc":"5411","acquirer_id":"ACQ001","issuer_id":"ISS001","acquiring_fee":null,"status":"APPROVED","decline_reason":null,"auth_code":"GNWRA1","processing_time_ms":76,"transmission_date_time":"2026-12-10T20:32:45.085128+00:00","created_at":"2026-12-10T20:32:45.231042+00:00"}]
+
+## Notifications
+[{"id":"69039092-3b64-4e76-95a6-a84b6ed1538e","event_type":"CardServiceReserveEvent","routing_key":"card.CardServiceReserveEvent","payload":{"pan": "4000009190226368", "rrn": "634400000003", "amount": 150000},"received_at":"2026-12-10T20:32:45.454303+00:00"},
+ {"id":"baa323f7-d9d5-4a41-9804-97d4248676a6","event_type":"CardServiceRollbackEvent","routing_key":"card.CardServiceRollbackEvent","payload":{"pan": "4000009190226368", "rrn": "634400000003", "amount": 150000},"received_at":"2026-12-10T20:32:46.481718+00:00"},
+ {"id":"06214a99-b327-4dc1-a8cb-8a1fc4a61a2d","event_type":"CardServiceRollbackEvent","routing_key":"card.CardServiceRollbackEvent","payload":{"pan": "4000009190226368", "rrn": "634400000003", "amount": 150000},"received_at":"2026-12-10T20:32:46.500597+00:00"}]
+
+## Outbox
+[{"id":"7c6281f9-d618-43f1-9ac2-91fc0565eefb","event_type":"CardServiceReserveEvent","payload":"{\"type\":\"CARD_SERVICE_RESERVE\",\"pan\":\"4000009190226368\",\"rrn\":\"634400000003\",\"amount\":150000}","created_at":"2026-12-10T20:32:45.177023","processed_at":"2026-12-10T20:32:45.44811+00:00","retry_count":0,"last_error":null,"status":"PROCESSED"},
+ {"id":"f5ba77b6-e58d-4537-9b3c-0fa7c0081c7a","event_type":"CardServiceRollbackEvent","payload":"{\"type\":\"CARD_SERVICE_ROLLBACK\",\"pan\":\"4000009190226368\",\"rrn\":\"634400000003\",\"amount\":150000}","created_at":"2026-12-10T20:32:45.780185","processed_at":"2026-12-10T20:32:46.47331+00:00","retry_count":0,"last_error":null,"status":"PROCESSED"},
+ {"id":"fcc8b558-796e-49de-a1be-1bf83e8ec398","event_type":"CardServiceRollbackEvent","payload":"{\"type\":\"CARD_SERVICE_ROLLBACK\",\"pan\":\"4000009190226368\",\"rrn\":\"634400000003\",\"amount\":150000}","created_at":"2026-12-10T20:32:46.331577","processed_at":"2026-12-10T20:32:46.485221+00:00","retry_count":0,"last_error":null,"status":"PROCESSED"}]
+
+## Logger search
+{"total":1,"transactions":[{"id":"3e5bce40-af6f-40cb-a368-7a17fd5b8276","mti":"0100","stan":"781924","rrn":"634400000003","pan":"4000009190226368","processingCode":"000000","amount":150000,"currencyCode":"643","terminalId":"3B75146D","terminalType":"POS","merchantId":"3B75146D20254E6","mcc":"5411","acquirerId":"ACQ001","issuerId":"ISS001","acquiringFee":null,"status":"APPROVED","declineReason":null,"authCode":"GNWRA1","processingTimeMs":76,"transmissionDateTime":"2026-12-10T20:32:45.085128Z","createdAt":"2026-12-10T20:32:45.231042Z"}]}
+
+## TestNG result
+status=2; error=java.lang.AssertionError: The following asserts failed:
+	1: repeated rollback HTTP {"id":"46400e80-65a6-4b85-a9c4-445030142071","pan":"4000009190226368","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":1150000,"issuerId":"ISS001","createdAt":"2026-12-10T20:32:44.258494Z"} expected [409] but found [200],
+	2: available balance = 1000000 Expected 1000000 kopecks, got 1150000 expected [0] but found [1],
+	2: exactly one refund expected [1] but found [2],
+	3: notification CardServiceRollbackEvent Assertion condition defined as a Lambda expression in com.processing.e2e.tests.Practice7E2eTest expected [1] but found [2] within 15 seconds. null
