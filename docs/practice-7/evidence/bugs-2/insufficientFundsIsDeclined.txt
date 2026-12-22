@@ -1,0 +1,100 @@
+
+## Scenario
+insufficientFundsIsDeclined; time=2026-12-10T20:36:35.574921800Z; stan=967938; terminalId=675C7F1F; merchantId=675C7F1FF1DC446
+
+## Create card
+HTTP 201
+{"id":"603d1a1d-e474-4cd6-a366-df2846e1c873","pan":"4000008908691541","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":100000,"issuerId":"ISS001","createdAt":"2026-12-10T20:36:43.103023745Z"}
+
+## Initial limits
+[]
+
+## Purchase request (amounts in kopecks)
+{
+  "mti" : "0100",
+  "stan" : "967938",
+  "pan" : "4000008908691541",
+  "processingCode" : "000000",
+  "amount" : 150000,
+  "currencyCode" : "643",
+  "transmissionDateTime" : "2026-12-10T20:36:44.016698300Z",
+  "terminalId" : "675C7F1F",
+  "terminalType" : "POS",
+  "merchantId" : "675C7F1FF1DC446",
+  "mcc" : "5411",
+  "acquirerId" : "ACQ001",
+  "issuerId" : "ISS001"
+}
+
+## Purchase response
+HTTP 200
+{"mti":"0100","stan":"967938","rrn":null,"authCode":null,"responseCode":"51","status":"DECLINED","declineReason":"INSUFFICIENT_FUNDS","processingTimeMs":91}
+
+## PASS
+1: HTTP status
+
+## PASS
+1: business status
+
+## PASS
+1: response code
+
+## PASS
+1: STAN
+
+## PASS
+1: no approval identifiers for decline
+
+## Card state
+HTTP 200
+{"id":"603d1a1d-e474-4cd6-a366-df2846e1c873","pan":"4000008908691541","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":5000000,"monthlyLimit":50000000,"availableBalance":-50000,"issuerId":"ISS001","createdAt":"2026-12-10T20:36:43.103024Z"}
+
+## FAIL
+2: available balance = 100000
+java.lang.AssertionError: Expected 100000 kopecks, got -50000 expected [0] but found [-1]
+
+## FAIL
+2: no reservation
+java.lang.AssertionError: expected [0] but found [1]
+
+## FAIL
+2: daily and monthly usage = 0
+java.lang.AssertionError: Expected 0 kopecks, got 150000.00 expected [0] but found [1]
+
+## PASS
+3: transaction delivered to logger
+
+## FAIL
+3: decline produces no reserve or rollback notifications
+org.awaitility.core.ConditionTimeoutException: Assertion condition defined as a Lambda expression in com.processing.e2e.tests.Practice7E2eTest expected [0] but found [1] within 15 seconds.
+
+## cards
+[{"id":"603d1a1d-e474-4cd6-a366-df2846e1c873","pan":"4000008908691541","bin":"400000","cardholder_name":"PRACTICE SEVEN TEST","expiry_date":"1229","status":"ACTIVE","currency_code":"643","daily_limit":5000000,"monthly_limit":50000000,"available_balance":-50000,"issuer_id":"ISS001","created_at":"2026-12-10T20:36:43.103024"}]
+
+## reservations
+[{"id":"113eaaec-607e-4957-acca-63d6af068aa4","pan":"4000008908691541","reservation_amount":150000,"rrn":"634400000004","status":"RESERVED","created_at":"2026-12-10T20:36:44.106002+00:00","updated_at":"2026-12-10T20:36:44.106003+00:00"}]
+
+## reservation_rollbacks
+[]
+
+## limit_usage
+[{"id":"398f3cbf-0039-4702-97bc-e4d5054f686a","daily_amount":150000.00,"monthly_amount":150000.00,"pan":"4000008908691541","updated_at":"2026-12-10T20:36:44.088959+00:00","usage_date":"2026-12-10"}]
+
+## transactions
+[{"id":"b1ebf880-7fc0-49be-9e0e-bfd67c357787","mti":"0100","stan":"967938","rrn":null,"pan":"4000008908691541","processing_code":"000000","amount":150000,"currency_code":"643","terminal_id":"675C7F1F","terminal_type":"POS","merchant_id":"675C7F1FF1DC446","mcc":"5411","acquirer_id":"ACQ001","issuer_id":"ISS001","acquiring_fee":null,"status":"DECLINED","decline_reason":"INSUFFICIENT_FUNDS","auth_code":null,"processing_time_ms":91,"transmission_date_time":"2026-12-10T20:36:44.016698+00:00","created_at":"2026-12-10T20:36:44.182281+00:00"}]
+
+## Notifications
+[{"id":"4b05c9b2-6220-4909-a0bf-207bf1d681b8","event_type":"CardServiceReserveEvent","routing_key":"card.CardServiceReserveEvent","payload":{"pan": "4000008908691541", "rrn": "634400000004", "amount": 150000},"received_at":"2026-12-10T20:36:44.422649+00:00"}]
+
+## Outbox
+[{"id":"5c3667e8-6059-49c8-8a6a-aa2e91b06594","event_type":"CardServiceReserveEvent","payload":"{\"type\":\"CARD_SERVICE_RESERVE\",\"pan\":\"4000008908691541\",\"rrn\":\"634400000004\",\"amount\":150000}","created_at":"2026-12-10T20:36:44.119519","processed_at":"2026-12-10T20:36:44.416075+00:00","retry_count":0,"last_error":null,"status":"PROCESSED"}]
+
+## Logger search
+{"total":1,"transactions":[{"id":"b1ebf880-7fc0-49be-9e0e-bfd67c357787","mti":"0100","stan":"967938","rrn":null,"pan":"4000008908691541","processingCode":"000000","amount":150000,"currencyCode":"643","terminalId":"675C7F1F","terminalType":"POS","merchantId":"675C7F1FF1DC446","mcc":"5411","acquirerId":"ACQ001","issuerId":"ISS001","acquiringFee":null,"status":"DECLINED","declineReason":"INSUFFICIENT_FUNDS","authCode":null,"processingTimeMs":91,"transmissionDateTime":"2026-12-10T20:36:44.016698Z","createdAt":"2026-12-10T20:36:44.182281Z"}]}
+
+## TestNG result
+status=2; error=java.lang.AssertionError: The following asserts failed:
+	2: available balance = 100000 Expected 100000 kopecks, got -50000 expected [0] but found [-1],
+	2: no reservation expected [0] but found [1],
+	2: daily and monthly usage = 0 Expected 0 kopecks, got 150000.00 expected [0] but found [1],
+	3: decline produces no reserve or rollback notifications Assertion condition defined as a Lambda expression in com.processing.e2e.tests.Practice7E2eTest expected [0] but found [1] within 15 seconds. null

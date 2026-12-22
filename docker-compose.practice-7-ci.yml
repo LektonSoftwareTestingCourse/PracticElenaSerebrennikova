@@ -1,0 +1,23 @@
+# Only health-check startup budgets change; business configuration and images do not.
+# Used exclusively by the Practice 7 CI workflow with the ordinary compose file.
+services:
+  card-management:
+    healthcheck: &java-health
+      start_period: 180s
+      retries: 15
+  authorization:
+    healthcheck: *java-health
+  switch:
+    healthcheck: *java-health
+  gateway:
+    healthcheck: *java-health
+  transaction-logger:
+    healthcheck: *java-health
+  notification-service:
+    healthcheck: *java-health
+  bin-lookup:
+    healthcheck: *java-health
+  merchant-acquirer:
+    healthcheck: *java-health
+  terminal-simulator:
+    healthcheck: *java-health

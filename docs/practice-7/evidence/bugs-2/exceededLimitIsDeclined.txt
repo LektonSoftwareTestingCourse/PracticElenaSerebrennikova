@@ -1,0 +1,96 @@
+
+## Scenario
+exceededLimitIsDeclined; time=2026-12-10T20:35:54.159074900Z; stan=967937; terminalId=FD38C0A0; merchantId=FD38C0A0FC4F41F
+
+## Create card
+HTTP 201
+{"id":"b964ff3e-4182-41e0-b33d-66461d0f839a","pan":"4000004199854815","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":100000,"monthlyLimit":500000,"availableBalance":1000000,"issuerId":"ISS001","createdAt":"2026-12-10T20:36:06.574415834Z"}
+
+## Initial limits
+[]
+
+## Purchase request (amounts in kopecks)
+{
+  "mti" : "0100",
+  "stan" : "967937",
+  "pan" : "4000004199854815",
+  "processingCode" : "000000",
+  "amount" : 150000,
+  "currencyCode" : "643",
+  "transmissionDateTime" : "2026-12-10T20:36:09.299215900Z",
+  "terminalId" : "FD38C0A0",
+  "terminalType" : "POS",
+  "merchantId" : "FD38C0A0FC4F41F",
+  "mcc" : "5411",
+  "acquirerId" : "ACQ001",
+  "issuerId" : "ISS001"
+}
+
+## Purchase response
+HTTP 200
+{"mti":"0100","stan":"967937","rrn":null,"authCode":null,"responseCode":"61","status":"DECLINED","declineReason":"EXCEEDS_AMOUNT_LIMIT","processingTimeMs":48}
+
+## PASS
+1: HTTP status
+
+## PASS
+1: business status
+
+## PASS
+1: response code
+
+## PASS
+1: STAN
+
+## PASS
+1: no approval identifiers for decline
+
+## Card state
+HTTP 200
+{"id":"b964ff3e-4182-41e0-b33d-66461d0f839a","pan":"4000004199854815","bin":"400000","cardholderName":"PRACTICE SEVEN TEST","expiryDate":"2029-12","status":"ACTIVE","currencyCode":"643","dailyLimit":100000,"monthlyLimit":500000,"availableBalance":1000000,"issuerId":"ISS001","createdAt":"2026-12-10T20:36:06.574416Z"}
+
+## PASS
+2: available balance = 1000000
+
+## PASS
+2: no reservation
+
+## FAIL
+2: daily and monthly usage = 0
+java.lang.AssertionError: Expected 0 kopecks, got 150000.00 expected [0] but found [1]
+
+## FAIL
+3: transaction delivered to logger
+org.awaitility.core.ConditionTimeoutException: Assertion condition defined as a Lambda expression in com.processing.e2e.tests.Practice7E2eTest {"total":0,"transactions":[]} expected [1] but found [0] within 15 seconds.
+
+## PASS
+3: decline produces no reserve or rollback notifications
+
+## cards
+[{"id":"b964ff3e-4182-41e0-b33d-66461d0f839a","pan":"4000004199854815","bin":"400000","cardholder_name":"PRACTICE SEVEN TEST","expiry_date":"1229","status":"ACTIVE","currency_code":"643","daily_limit":100000,"monthly_limit":500000,"available_balance":1000000,"issuer_id":"ISS001","created_at":"2026-12-10T20:36:06.574416"}]
+
+## reservations
+[]
+
+## reservation_rollbacks
+[]
+
+## limit_usage
+[{"id":"d3f67e69-794a-4c17-a882-936e27ab294d","daily_amount":150000.00,"monthly_amount":150000.00,"pan":"4000004199854815","updated_at":"2026-12-10T20:36:09.427938+00:00","usage_date":"2026-12-10"}]
+
+## transactions
+[]
+
+## Notifications
+[]
+
+## Outbox
+[]
+
+## Logger search
+{"total":0,"transactions":[]}
+
+## TestNG result
+status=2; error=java.lang.AssertionError: The following asserts failed:
+	2: daily and monthly usage = 0 Expected 0 kopecks, got 150000.00 expected [0] but found [1],
+	3: transaction delivered to logger Assertion condition defined as a Lambda expression in com.processing.e2e.tests.Practice7E2eTest {"total":0,"transactions":[]} expected [1] but found [0] within 15 seconds. {"total":0,"transactions":[]} expected [1] but found [0]
