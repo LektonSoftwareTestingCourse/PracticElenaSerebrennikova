@@ -1,0 +1,115 @@
+name: Publish Allure report with history
+description: Restore history from a previous run of this workflow and publish a per-module report.
+inputs:
+  module:
+    description: Maven module directory under services
+    required: true
+runs:
+  using: composite
+  steps:
+  - name: Check that Allure collected tests
+    id: results
+    if: always()
+    shell: bash
+    env:
+      MODULE: ${{ inputs.module }}
+    run: |
+      set -euo pipefail
+      results="services/$MODULE/target/allure-results"
+      test -d "$results"
+      test -n "$(find "$results" -maxdepth 1 -name '*-result.json' -print -quit)"
+
+  - name: Download previous history from the same branch and workflow
+    id: previous
+    if: always() && steps.results.outcome == 'success'
+    uses: actions/github-script@v7
+    env:
+      MODULE: ${{ inputs.module }}
+    with:
+      script: |
+        const fs = require('fs');
+        const { owner, repo } = context.repo;
+        const module = process.env.MODULE;
+        const artifactName = `allure-history-${module}`;
+        const current = await github.rest.actions.getWorkflowRun({owner, repo, run_id: context.runId});
+        const branch = current.data.head_branch;
+        const runs = await github.rest.actions.listWorkflowRuns({
+          owner, repo, workflow_id: current.data.workflow_id,
+          branch, status: 'completed', per_page: 30
+        });
+        const output = `services/${module}/target/previous-allure-history.zip`;
+        for (const run of runs.data.workflow_runs) {
+          if (run.id === context.runId) continue;
+          const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+            owner, repo, run_id: run.id, per_page: 100
+          });
+          const artifact = artifacts.find(a => a.name === artifactName && !a.expired);
+          if (!artifact) continue;
+          const archive = await github.rest.actions.downloadArtifact({
+            owner, repo, artifact_id: artifact.id, archive_format: 'zip'
+          });
+          fs.writeFileSync(output, Buffer.from(archive.data));
+          core.info(`Restoring ${artifactName} from ${run.html_url}`);
+          return;
+        }
+        core.info('No previous history found. This report starts a new history chain.');
+
+  - name: Restore history and write executor metadata
+    id: restore
+    if: always() && steps.previous.outcome == 'success'
+    shell: bash
+    env:
+      MODULE: ${{ inputs.module }}
+    run: |
+      set -euo pipefail
+      base="services/$MODULE/target"
+      if [ -f "$base/previous-allure-history.zip" ]; then
+        mkdir -p "$base/allure-results/history"
+        unzip -q "$base/previous-allure-history.zip" -d "$base/allure-results/history"
+      fi
+      python3 - <<'PY'
+      import json
+      import os
+      from pathlib import Path
+      run_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+      executor = {
+          "name": "GitHub Actions", "type": "github",
+          "buildOrder": int(os.environ['GITHUB_RUN_NUMBER']),
+          "buildName": f"Run {os.environ['GITHUB_RUN_NUMBER']} ({os.environ['MODULE']})",
+          "buildUrl": run_url,
+          "reportName": f"Allure: {os.environ['MODULE']}"
+      }
+      target = Path('services') / os.environ['MODULE'] / 'target/allure-results/executor.json'
+      target.write_text(json.dumps(executor, indent=2), encoding='utf-8')
+      PY
+
+  - name: Generate HTML report
+    id: generate
+    if: always() && steps.restore.outcome == 'success'
+    shell: bash
+    env:
+      MODULE: ${{ inputs.module }}
+    run: |
+      mvn -B -N -f "services/$MODULE/pom.xml" io.qameta.allure:allure-maven:2.12.0:report
+      test -f "services/$MODULE/target/site/allure-maven-plugin/index.html"
+      test -f "services/$MODULE/target/site/allure-maven-plugin/history/history-trend.json"
+
+  - name: Publish HTML report
+    if: always() && steps.generate.outcome == 'success'
+    uses: actions/upload-artifact@v4
+    with:
+      name: allure-report-${{ inputs.module }}
+      path: services/${{ inputs.module }}/target/site/allure-maven-plugin/
+      retention-days: 30
+      if-no-files-found: error
+      overwrite: true
+
+  - name: Publish history for the next run
+    if: always() && steps.generate.outcome == 'success'
+    uses: actions/upload-artifact@v4
+    with:
+      name: allure-history-${{ inputs.module }}
+      path: services/${{ inputs.module }}/target/site/allure-maven-plugin/history/
+      retention-days: 30
+      if-no-files-found: error
+      overwrite: true

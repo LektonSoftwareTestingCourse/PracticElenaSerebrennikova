@@ -1,0 +1,117 @@
+name: Practice 8 Allure
+
+on:
+  push:
+    branches: [practice-8]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: practice-8-allure-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  java-services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        service: [gateway, switch, authorization, card-management]
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 21
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: temurin
+        cache: maven
+
+    - name: Run Java tests and JaCoCo checks
+      run: mvn -B -f services/pom.xml -P${{ matrix.service }} clean verify -Dcheckstyle.skip=true
+
+    - name: Generate and publish Allure with previous history
+      if: always()
+      uses: ./.github/actions/allure-report
+      with:
+        module: ${{ matrix.service }}
+
+    - name: Extract branch coverage
+      if: always()
+      run: python3 scripts/practice-8/coverage-summary.py ${{ matrix.service }}
+
+    - name: Publish test results and coverage
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-results-${{ matrix.service }}
+        path: |
+          services/${{ matrix.service }}/target/allure-results/
+          services/${{ matrix.service }}/target/surefire-reports/
+          services/${{ matrix.service }}/target/site/jacoco/
+          services/${{ matrix.service }}/target/coverage-summary.*
+        retention-days: 30
+        if-no-files-found: warn
+        overwrite: true
+
+  e2e-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      COMPOSE_FILE: docker-compose.yaml:docker-compose.practice-7-ci.yml
+      COMPOSE_PARALLEL_LIMIT: '2'
+      GHCR_USER: local
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up JDK 21
+      uses: actions/setup-java@v5
+      with:
+        java-version: '21'
+        distribution: temurin
+        cache: maven
+
+    - name: Configure disposable ordinary stack
+      run: cp .env.example .env
+    - name: Build ordinary images
+      run: docker compose build
+    - name: Start stack and await health checks
+      run: docker compose up -d --no-build --wait --wait-timeout 420
+    - name: Run five E2E scenarios
+      run: >-
+        mvn -B -f services/pom.xml -pl e2e-tests -am clean test
+        -Dtest=Practice7E2eTest -Dsurefire.failIfNoSpecifiedTests=false
+
+    - name: Generate and publish Allure with previous history
+      if: always()
+      uses: ./.github/actions/allure-report
+      with:
+        module: e2e-tests
+
+    - name: Collect stack diagnostics
+      if: always()
+      run: |
+        mkdir -p artifacts
+        docker compose ps -a > artifacts/containers.txt 2>&1
+        docker compose logs --no-color > artifacts/services.log 2>&1
+
+    - name: Publish E2E results and diagnostics
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-results-e2e-tests
+        path: |
+          services/e2e-tests/target/allure-results/
+          services/e2e-tests/target/surefire-reports/
+          services/e2e-tests/target/practice-7/
+          artifacts/
+        retention-days: 30
+        if-no-files-found: warn
+        overwrite: true
+
+    - name: Cleanup disposable stack
+      if: always()
+      run: docker compose down -v
