@@ -40,10 +40,6 @@ jobs:
       with:
         module: ${{ matrix.service }}
 
-    - name: Extract branch coverage
-      if: always()
-      run: python3 scripts/practice-8/coverage-summary.py ${{ matrix.service }}
-
     - name: Publish test results and coverage
       if: always()
       uses: actions/upload-artifact@v4
@@ -53,7 +49,6 @@ jobs:
           services/${{ matrix.service }}/target/allure-results/
           services/${{ matrix.service }}/target/surefire-reports/
           services/${{ matrix.service }}/target/site/jacoco/
-          services/${{ matrix.service }}/target/coverage-summary.*
         retention-days: 30
         if-no-files-found: warn
         overwrite: true
