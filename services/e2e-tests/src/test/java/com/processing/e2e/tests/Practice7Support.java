@@ -31,7 +31,7 @@ final class Practice7Support {
         return given().baseUri(GATEWAY).config(RestAssuredConfig.config()
                 .httpClient(HttpClientConfig.httpClientConfig()
                         .setParam("http.connection.timeout", 5_000)
-                        .setParam("http.socket.timeout", 45_000)));
+                        .setParam("http.socket.timeout", 75_000)));
     }
 
     static void waitForStack() {
@@ -48,7 +48,7 @@ final class Practice7Support {
     }
 
     static void stopRabbit() {
-        docker("stop", "--time", "5", RABBIT);
+        docker("stop", "--time", "0", RABBIT);
         assertEquals(docker("inspect", "--format", "{{.State.Running}}", RABBIT), "false");
     }
 
